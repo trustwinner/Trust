@@ -1,0 +1,296 @@
+-- Script para Remover Gráficos e Melhorar Desempenho com Botão Cinza
+-- Coloque em StarterPlayerScripts ou ServerScriptService
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local Debris = game:GetService("Debris")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+-- Configurações de otimização
+local settings = {
+    disableShadows = true,
+    disableEffects = true,
+    removeParticles = true,
+    removeDecals = true,
+    lowQualityTextures = true,
+    removeWeather = true,
+    removeFog = true,
+    lowQualityTerrain = true
+}
+
+-- Variável para controlar o modo cinza
+local grayMode = false
+local originalColors = {} -- Armazenar cores originais
+local grayMaterial = Enum.Material.SmoothPlastic
+
+-- Criar ScreenGui para o botão
+local function createButton()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "OptimizationMenu"
+    screenGui.ResetOnSpawn = false
+    screenGui.Parent = player:WaitForChild("PlayerGui")
+    
+    -- Frame principal do botão
+    local buttonFrame = Instance.new("ImageButton")
+    buttonFrame.Name = "GrayModeButton"
+    buttonFrame.Size = UDim2.new(0, 60, 0, 60)
+    buttonFrame.Position = UDim2.new(1, -80, 0, 20)
+    buttonFrame.BackgroundColor3 = Color3.new(0.3, 0.3, 0.3)
+    buttonFrame.BackgroundTransparency = 0.2
+    buttonFrame.BorderSizePixel = 0
+    buttonFrame.Parent = screenGui
+    
+    -- Ícone do botão (círculo)
+    local icon = Instance.new("Frame")
+    icon.Size = UDim2.new(0, 40, 0, 40)
+    icon.Position = UDim2.new(0.5, -20, 0.5, -20)
+    icon.BackgroundColor3 = Color3.new(1, 1, 1)
+    icon.BackgroundTransparency = 1
+    icon.Parent = buttonFrame
+    
+    -- Texto do botão
+    local buttonText = Instance.new("TextLabel")
+    buttonText.Size = UDim2.new(1, 0, 1, 0)
+    buttonText.BackgroundTransparency = 1
+    buttonText.Text = "⚫"
+    buttonText.TextColor3 = Color3.new(1, 1, 1)
+    buttonText.TextSize = 30
+    buttonText.TextScaled = true
+    buttonText.Font = Enum.Font.GothamBold
+    buttonText.Parent = icon
+    
+    -- Tooltip
+    local tooltip = Instance.new("TextLabel")
+    tooltip.Name = "Tooltip"
+    tooltip.Size = UDim2.new(0, 150, 0, 30)
+    tooltip.Position = UDim2.new(1, 10, 0.5, -15)
+    tooltip.BackgroundColor3 = Color3.new(0, 0, 0)
+    tooltip.BackgroundTransparency = 0.7
+    tooltip.Text = "Modo Cinza (Desativado)"
+    tooltip.TextColor3 = Color3.new(1, 1, 1)
+    tooltip.TextSize = 14
+    tooltip.TextScaled = true
+    tooltip.Visible = false
+    tooltip.Parent = buttonFrame
+    
+    -- Animação de hover
+    buttonFrame.MouseEnter:Connect(function()
+        TweenService:Create(buttonFrame, TweenInfo.new(0.2), {Size = UDim2.new(0, 65, 0, 65)}):Play()
+        tooltip.Visible = true
+    end)
+    
+    buttonFrame.MouseLeave:Connect(function()
+        TweenService:Create(buttonFrame, TweenInfo.new(0.2), {Size = UDim2.new(0, 60, 0, 60)}):Play()
+        tooltip.Visible = false
+    end)
+    
+    -- Função para salvar cores originais
+    local function saveOriginalColor(part)
+        if not originalColors[part] and part:IsA("BasePart") then
+            originalColors[part] = {
+                Color = part.Color,
+                Material = part.Material,
+                Reflectance = part.Reflectance,
+                Transparency = part.Transparency
+            }
+        end
+    end
+    
+    -- Função para tornar tudo cinza
+    local function applyGrayMode()
+        for _, part in ipairs(workspace:GetDescendants()) do
+            if part:IsA("BasePart") and part.Name ~= "GrayModeButton" then
+                saveOriginalColor(part)
+                
+                -- Aplica cor cinza baseada na luminosidade original
+                local originalColor = originalColors[part].Color
+                local grayValue = (originalColor.R + originalColor.G + originalColor.B) / 3
+                part.Color = Color3.new(grayValue, grayValue, grayValue)
+                part.Material = grayMaterial
+                part.Reflectance = 0
+            end
+            
+            if part:IsA("Decal") then
+                part.Transparency = 0.5
+            end
+        end
+        
+        -- Ajustar iluminação para tons de cinza
+        Lighting.Ambient = Color3.new(0.5, 0.5, 0.5)
+        Lighting.OutdoorAmbient = Color3.new(0.5, 0.5, 0.5)
+        Lighting.ColorShift_Top = Color3.new(0.5, 0.5, 0.5)
+        Lighting.ColorShift_Bottom = Color3.new(0.5, 0.5, 0.5)
+        
+        buttonText.Text = "⚪"
+        tooltip.Text = "Modo Cinza (Ativado)"
+        buttonFrame.BackgroundColor3 = Color3.new(0.5, 0.5, 0.5)
+    end
+    
+    -- Função para restaurar cores originais
+    local function restoreColors()
+        for part, original in pairs(originalColors) do
+            if part and part.Parent then
+                part.Color = original.Color
+                part.Material = original.Material
+                part.Reflectance = original.Reflectance
+                part.Transparency = original.Transparency
+            end
+        end
+        
+        -- Restaurar iluminação
+        Lighting.Ambient = Color3.new(0.5, 0.5, 0.5)
+        Lighting.OutdoorAmbient = Color3.new(0.5, 0.5, 0.5)
+        Lighting.ColorShift_Top = Color3.new(0, 0, 0)
+        Lighting.ColorShift_Bottom = Color3.new(0, 0, 0)
+        
+        buttonText.Text = "⚫"
+        tooltip.Text = "Modo Cinza (Desativado)"
+        buttonFrame.BackgroundColor3 = Color3.new(0.3, 0.3, 0.3)
+    end
+    
+    -- Alternar modo cinza
+    local function toggleGrayMode()
+        grayMode = not grayMode
+        
+        if grayMode then
+            applyGrayMode()
+        else
+            restoreColors()
+        end
+    end
+    
+    buttonFrame.MouseButton1Click:Connect(toggleGrayMode)
+    
+    return buttonFrame
+end
+
+-- Função para remover efeitos de luz e sombra
+local function optimizeLighting()
+    if settings.disableShadows then
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 500
+        Lighting.FogStart = 200
+    end
+    
+    Lighting.Brightness = 1
+    Lighting.ClockTime = 14
+    Lighting.ExposureCompensation = 0
+    
+    if settings.removeFog then
+        Lighting.FogEnd = 100000
+        Lighting.FogStart = 100000
+    end
+end
+
+-- Função para remover partículas e efeitos visuais
+local function removeParticlesAndEffects(obj)
+    if settings.removeParticles then
+        for _, child in ipairs(obj:GetDescendants()) do
+            if child:IsA("ParticleEmitter") or 
+               child:IsA("Fire") or 
+               child:IsA("Smoke") or 
+               child:IsA("Sparkles") then
+                child.Enabled = false
+                child.Visible = false
+            end
+            
+            if child:IsA("Decal") and settings.removeDecals then
+                child:Destroy()
+            end
+        end
+    end
+end
+
+-- Função para reduzir qualidade das texturas
+local function reduceTextureQuality(obj)
+    if settings.lowQualityTextures then
+        for _, texture in ipairs(obj:GetDescendants()) do
+            if texture:IsA("Texture") or texture:IsA("Decal") then
+                pcall(function()
+                    -- Implementar apenas se necessário
+                end)
+            end
+        end
+    end
+end
+
+-- Remover objetos distantes
+local function cullDistantObjects()
+    local maxDistance = 100
+    
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") and obj.Parent ~= player.Character then
+            local distance = (obj.Position - camera.CFrame.Position).Magnitude
+            if distance > maxDistance and not grayMode then
+                obj.Transparency = 1
+                obj.CanCollide = false
+            elseif distance > maxDistance and grayMode then
+                obj.Transparency = 0.5
+                obj.CanCollide = false
+            end
+        end
+    end
+end
+
+-- Otimizar terreno
+local function optimizeTerrain()
+    if settings.lowQualityTerrain and workspace.Terrain then
+        workspace.Terrain.WaterWaveSize = 0
+        workspace.Terrain.WaterWaveSpeed = 0
+        workspace.Terrain.WaterReflectance = 0
+        workspace.Terrain.WaterTransparency = 1
+    end
+end
+
+-- Aplicar todas as otimizações
+local function applyOptimizations()
+    optimizeLighting()
+    removeParticlesAndEffects(workspace)
+    reduceTextureQuality(workspace)
+    optimizeTerrain()
+    
+    for _, script in ipairs(workspace:GetDescendants()) do
+        if script:IsA("Script") or script:IsA("LocalScript") then
+            if script.Name:lower():match("effect") or 
+               script.Name:lower():match("particle") or
+               script.Name:lower():match("graphic") then
+                script.Disabled = true
+            end
+        end
+    end
+end
+
+-- Loop para manutenção constante
+local function performanceLoop()
+    while true do
+        task.wait(5)
+        if player.Character then
+            cullDistantObjects()
+            removeParticlesAndEffects(workspace)
+        end
+    end
+end
+
+-- Iniciar otimizações e criar botão
+applyOptimizations()
+task.spawn(performanceLoop)
+task.spawn(createButton)
+
+-- Remover efeitos climáticos
+if settings.removeWeather then
+    for _, effect in ipairs(Lighting:GetDescendants()) do
+        if effect:IsA("BlurEffect") or 
+           effect:IsA("SunRaysEffect") or 
+           effect:IsA("BloomEffect") or 
+           effect:IsA("ColorCorrectionEffect") then
+            effect.Enabled = false
+        end
+    end
+end
+
+print("Script de otimização gráfica ativado! Botão de modo cinza adicionado!")
